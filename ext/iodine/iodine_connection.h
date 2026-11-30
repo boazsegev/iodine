@@ -1570,14 +1570,22 @@ static void iodine_connection_init_env_template(fio_buf_info_s at_url) {
 
   rb_hash_aset(env, IODINE_RACK_AFTER_RPLY_STR, Qnil);
 
-  iodine_env_set_const_val(
-      env,
-      FIO_STR_INFO1((char *)"rack.input"),
-      rb_funcallv(rb_const_get(rb_cObject, rb_intern2("StringIO", 8)),
-                  IODINE_NEW_ID,
-                  0,
-                  NULL),
-      &keeper);
+  {
+    /* The Rack SPEC requires an ASCII-8BIT input stream; `StringIO.new` uses
+     * the default external encoding (UTF-8). Frozen, because every request
+     * without a body shares this object. */
+    VALUE empty_body = rb_str_new(NULL, 0);
+    rb_enc_associate(empty_body, IodineBinaryEncoding);
+    rb_obj_freeze(empty_body);
+    iodine_env_set_const_val(
+        env,
+        FIO_STR_INFO1((char *)"rack.input"),
+        rb_funcallv(rb_const_get(rb_cObject, rb_intern2("StringIO", 8)),
+                    IODINE_NEW_ID,
+                    1,
+                    &empty_body),
+        &keeper);
+  }
   /* FIXME! TODO! */
   iodine_env_set_const_val(env,
                            FIO_STR_INFO1((char *)"rack.session"),
