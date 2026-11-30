@@ -116,6 +116,11 @@ module RackHandler
       return [200, { 'set-cookie' => "a=1\nb=2", 'x-edges' => "\nc\r\n" }, ['newlines-ok']]
     when '/content_length'
       body = "#{env['CONTENT_LENGTH'].inspect} #{env.key?('HTTP_CONTENT_LENGTH')}"
+    when '/input_encoding'
+      # Rack SPEC: rack.input's external encoding, when it has one, is ASCII-8BIT.
+      input = env['rack.input']
+      encoding = input.respond_to?(:external_encoding) ? input.external_encoding : Encoding::ASCII_8BIT
+      body = "#{encoding} #{input.read.inspect}"
     when '/', '/script_name'
       body = "#{env['SCRIPT_NAME'].inspect} #{env['PATH_INFO'].inspect}"
     else
@@ -261,6 +266,12 @@ RSpec.describe 'Iodine HTTP server' do
       # rack.input can be read again after #rewind; #seek with no argument keeps the position
       resp = Net::HTTP.post(URI("#{base}/rack/rewind"), 'hello-body')
       HTTP_RESULTS[:rack_rewind] = [resp.code.to_i, resp.body]
+
+      # rack.input is ASCII-8BIT with or without a request body
+      HTTP_RESULTS[:rack_input_encoding] = [
+        Net::HTTP.get_response(URI("#{base}/rack/input_encoding")),
+        Net::HTTP.post(URI("#{base}/rack/input_encoding"), 'hello-body')
+      ].map { |r| [r.code.to_i, r.body] }
 
       # Alternate between listeners to detect a shared Rack env template leaking
       # the previous request's scheme. Disable verification only on this local
@@ -481,6 +492,10 @@ RSpec.describe 'Iodine HTTP server' do
   describe 'rack.input' do
     it 'reads the body again after #rewind, and #seek with no argument keeps the position' do
       expect(HTTP_RESULTS[:rack_rewind]).to eq([200, 'hello|5|0|hello-body'])
+    end
+
+    it 'is ASCII-8BIT for requests with and without a body' do
+      expect(HTTP_RESULTS[:rack_input_encoding]).to eq([[200, 'ASCII-8BIT ""'], [200, 'ASCII-8BIT "hello-body"']])
     end
   end
 
