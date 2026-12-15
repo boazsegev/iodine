@@ -9,6 +9,8 @@ Please refer to the current gem version to review the relevant changes for your 
 
 #### Unreleased
 
+**Fix**: `rack.input` for requests without a body is a `StringIO` over a frozen, empty `ASCII-8BIT` string, as the Rack SPEC requires (it was a `StringIO.new` using `Encoding.default_external`, usually UTF-8, so `Rack::Lint` rejected every bodyless request). The shared stream is read-only: `#write` raises `IOError`. Thanks to Ben Hutton (@benhutton) for diagnosing the bug and providing the fix and regression test in PR #176.
+
 #### 0.8.7 - 2026-11-25
 
 **Fix**: Rack `SCRIPT_NAME` is empty for requests to `/` and excludes the trailing slash for mounted requests such as `/rack/`, without changing the original or routed request paths. Thanks to Ben Hutton (@benhutton) for identifying the bug and providing regression tests in PR #175.
